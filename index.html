@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07111d" />
+  <title>Flashcard2Audio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f1e3cf;
+      --bg-2: #e7d2b4;
+      --panel: rgba(255, 248, 238, 0.92);
+      --panel-strong: rgba(250, 241, 228, 0.98);
+      --stroke: rgba(121, 95, 63, 0.16);
+      --stroke-strong: rgba(121, 95, 63, 0.28);
+      --text: #544c43;
+      --text-strong: #2f2720;
+      --muted: #3f352d;
+      --accent: #a8753a;
+      --accent-2: #cf9c61;
+      --accent-3: #7d5b37;
+      --shadow: 0 28px 100px rgba(111, 80, 43, 0.18);
+      --radius-xl: 28px;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Space Grotesk", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 10% 10%, rgba(214, 173, 106, 0.24), transparent 28%),
+        radial-gradient(circle at 88% 0%, rgba(170, 124, 68, 0.18), transparent 26%),
+        radial-gradient(circle at 65% 92%, rgba(223, 198, 156, 0.18), transparent 22%),
+        linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 56%, #d6bf9a 100%);
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(125, 91, 55, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(125, 91, 55, 0.07) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0.18;
+      mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85), transparent 92%);
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: auto -12vw 58vh auto;
+      width: 38vw;
+      height: 38vw;
+      max-width: 560px;
+      max-height: 560px;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(219, 179, 120, 0.22), rgba(219, 179, 120, 0.05) 45%, transparent 72%);
+      filter: blur(14px);
+      opacity: 0.7;
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: clamp(20px, 4vw, 44px);
+      display: grid;
+      gap: 24px;
+    }
+
+    .panel {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius-xl);
+      background: linear-gradient(180deg, rgba(255, 249, 240, 0.96), rgba(245, 233, 215, 0.92));
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      animation: rise 0.55s ease both;
+    }
+
+    .panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent 28%);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+      gap: 24px;
+      align-items: end;
+      padding: clamp(24px, 4vw, 36px);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border: 1px solid rgba(168, 117, 58, 0.2);
+      border-radius: 999px;
+      background: rgba(168, 117, 58, 0.08);
+      color: var(--accent);
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+
+    .hero h1,
+    .panel-head h2 {
+      margin: 0;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: var(--text-strong);
+    }
+
+    .hero h1 {
+      margin-top: 18px;
+      font-size: clamp(2.5rem, 5vw, 4.6rem);
+      line-height: 0.92;
+      max-width: 11ch;
+    }
+
+    .lede {
+      margin: 16px 0 0;
+      max-width: 62ch;
+      color: var(--muted);
+      font-size: 1.02rem;
+      line-height: 1.7;
+    }
+
+    .runtime-shell {
+      justify-self: end;
+      display: grid;
+      gap: 10px;
+      justify-items: end;
+      align-self: start;
+    }
+
+    .runtime-label {
+      color: var(--muted);
+      font-size: 0.92rem;
+      letter-spacing: 0.02em;
+    }
+
+    .runtime-picker {
+      position: relative;
+      display: inline-flex;
+      justify-content: flex-end;
+    }
+
+    .runtime-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 16px;
+      border: 1px solid var(--stroke-strong);
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(219, 189, 137, 0.46), rgba(241, 219, 177, 0.62));
+      color: var(--text-strong);
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+    }
+
+    .runtime-badge:hover {
+      transform: translateY(-1px);
+      border-color: rgba(168, 117, 58, 0.36);
+      background: linear-gradient(135deg, rgba(224, 196, 147, 0.58), rgba(241, 223, 189, 0.76));
+    }
+
+    .runtime-badge:focus-visible,
+    .runtime-menu button:focus-visible,
+    .dropzone:focus-visible,
+    .primary-btn:focus-visible,
+    .secondary-btn:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    label:focus-within {
+      outline: 2px solid rgba(168, 117, 58, 0.72);
+      outline-offset: 2px;
+    }
+
+    .runtime-menu {
+      position: absolute;
+      top: calc(100% + 12px);
+      right: 0;
+      min-width: 280px;
+      padding: 8px;
+      border: 1px solid var(--stroke-strong);
+      border-radius: 20px;
+      background: rgba(252, 246, 237, 0.98);
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(20px);
+      display: grid;
+      gap: 6px;
+      z-index: 20;
+    }
+
+    .runtime-menu button {
+      width: 100%;
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: transparent;
+      color: var(--text-strong);
+      text-align: left;
+      cursor: pointer;
+      transition: background 160ms ease, color 160ms ease;
+    }
+
+    .runtime-menu button:hover {
+      background: rgba(168, 117, 58, 0.12);
+      color: var(--text-strong);
+    }
+
+    .runtime-help {
+      margin: 0;
+      max-width: 30ch;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.6;
+      text-align: right;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .column {
+      display: grid;
+      gap: 24px;
+    }
+
+    .panel-inner {
+      position: relative;
+      padding: clamp(20px, 3vw, 26px);
+    }
+
+    .dropzone {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      width: 100%;
+      min-height: 180px;
+      border: 1px dashed rgba(168, 117, 58, 0.3);
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, rgba(255, 248, 238, 0.9), rgba(242, 226, 200, 0.72));
+      color: var(--text-strong);
+      cursor: pointer;
+      text-align: left;
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.drag-over {
+      transform: translateY(-1px);
+      border-color: rgba(168, 117, 58, 0.64);
+      background: linear-gradient(135deg, rgba(255, 247, 234, 0.96), rgba(241, 217, 181, 0.8));
+    }
+
+    .dropzone > div {
+      position: relative;
+      z-index: 1;
+    }
+
+    .dropzone-icon {
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      background: rgba(255, 247, 236, 0.88);
+      border: 1px solid rgba(168, 117, 58, 0.14);
+      color: var(--accent);
+      font-size: 1.8rem;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .dropzone h2,
+    .preview-panel h2,
+    .control-panel h2,
+    .generation-panel h2 {
+      margin: 0;
+      font-size: 1.2rem;
+      line-height: 1.2;
+      color: var(--text-strong);
+    }
+
+    .dropzone p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+
+    .field {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .field span {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--stroke);
+      background: rgba(255, 249, 242, 0.92);
+      color: var(--text-strong);
+      transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+    }
+
+    input::placeholder {
+      color: #8a7e72;
+    }
+
+    input:hover,
+    select:hover {
+      border-color: rgba(168, 117, 58, 0.34);
+    }
+
+    .mode-group {
+      margin: 18px 0 0;
+      padding: 18px;
+      border-radius: 20px;
+      border: 1px solid var(--stroke);
+      background: rgba(251, 243, 229, 0.8);
+    }
+
+    .mode-group legend {
+      padding: 0 8px;
+      color: var(--text-strong);
+      font-size: 0.95rem;
+    }
+
+    .mode-options {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .mode-options label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--stroke);
+      background: rgba(255, 250, 243, 0.88);
+      color: var(--text-strong);
+      line-height: 1.45;
+      cursor: pointer;
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+    }
+
+    .mode-options label:hover {
+      transform: translateY(-1px);
+      border-color: rgba(168, 117, 58, 0.24);
+      background: rgba(243, 227, 200, 0.88);
+    }
+
+    .mode-options input[type="radio"] {
+      width: auto;
+      margin-top: 4px;
+      accent-color: var(--accent);
+    }
+
+    .generation-panel .panel-body,
+    .preview-panel .panel-body,
+    .control-panel .panel-body,
+    .drop-panel .panel-body {
+      position: relative;
+      z-index: 1;
+    }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .primary-btn,
+    .secondary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, color 160ms ease;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, rgba(213, 177, 119, 0.96), rgba(188, 141, 78, 0.96));
+      color: var(--text-strong);
+      font-weight: 700;
+      box-shadow: 0 18px 40px rgba(168, 117, 58, 0.2);
+    }
+
+    .secondary-btn {
+      border-color: var(--stroke-strong);
+      background: rgba(255, 250, 243, 0.78);
+      color: var(--text-strong);
+    }
+
+    .primary-btn:hover,
+    .secondary-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .eta-line,
+    .status-line,
+    .progress-box p {
+      margin: 12px 0 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .eta-line {
+      min-height: 1.55em;
+      color: var(--text-strong);
+      font-weight: 500;
+    }
+
+    .load-box,
+    .progress-box {
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: 20px;
+      border: 1px solid var(--stroke);
+      background: rgba(255, 249, 241, 0.8);
+    }
+
+    .mini-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .track {
+      height: 10px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(121, 95, 63, 0.12);
+    }
+
+    .bar {
+      height: 100%;
+      width: 0;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 160ms linear;
+    }
+
+    .preview-panel {
+      position: sticky;
+      top: 24px;
+      align-self: start;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel-head h2 {
+      margin-top: 8px;
+      font-size: 1.25rem;
+    }
+
+    .panel-head .eyebrow {
+      font-size: 0.74rem;
+    }
+
+    .count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      color: var(--muted);
+      background: rgba(255, 250, 243, 0.78);
+      white-space: nowrap;
+    }
+
+    .table-shell {
+      overflow: auto;
+      max-height: min(74vh, 860px);
+      border-radius: 20px;
+      border: 1px solid var(--stroke);
+      background: rgba(255, 249, 241, 0.8);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--stroke);
+      background: rgba(248, 237, 220, 0.98);
+      color: var(--text-strong);
+      text-align: left;
+      font-size: 0.85rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    tbody td {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(171, 194, 224, 0.08);
+      color: var(--text-strong);
+      vertical-align: top;
+      word-break: break-word;
+    }
+
+    tbody tr:nth-child(even) td {
+      background: rgba(255, 248, 239, 0.65);
+    }
+
+    .col-num {
+      width: 56px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .col-tags {
+      width: 160px;
+      color: var(--muted);
+    }
+
+    .audio-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.55em;
+      margin-right: 8px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: rgba(168, 117, 58, 0.14);
+      color: var(--accent-3);
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+
+    .empty-row {
+      padding: 28px 16px !important;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes drift {
+      from {
+        transform: translate3d(0, 0, 0) scale(0.96);
+      }
+      to {
+        transform: translate3d(-18px, -14px, 0) scale(1.04);
+      }
+    }
+
+    .panel:nth-child(2) {
+      animation-delay: 0.06s;
+    }
+
+    .panel:nth-child(3) {
+      animation-delay: 0.12s;
+    }
+
+    .panel:nth-child(4) {
+      animation-delay: 0.18s;
+    }
+
+    @media (max-width: 1080px) {
+      .hero,
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .runtime-shell {
+        justify-self: start;
+        justify-items: start;
+      }
+
+      .runtime-help {
+        text-align: left;
+      }
+
+      .preview-panel {
+        position: static;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .control-grid,
+      .mode-options {
+        grid-template-columns: 1fr;
+      }
+
+      .hero h1 {
+        max-width: 100%;
+      }
+
+      .dropzone {
+        align-items: flex-start;
+        padding: 20px;
+      }
+
+      .dropzone-icon {
+        width: 60px;
+        height: 60px;
+        font-size: 1.5rem;
+      }
+
+      .panel-head,
+      .mini-head,
+      .actions-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .count-pill {
+        align-self: flex-start;
+      }
+
+      .runtime-menu {
+        left: 0;
+        right: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="panel hero">
+      <div>
+        <div class="eyebrow">Flashcard2Audio</div>
+        <h1>Add audio to your Anki decks.</h1>
+        <p class="lede">Upload a CSV or APKG, filter the cards you want, and export a new deck with generated audio (preserves existing media by default).</p>
+      </div>
+
+      <div class="runtime-shell">
+        <div class="runtime-label">Runtime</div>
+        <div class="runtime-picker">
+          <button id="runtimeBadge" class="runtime-badge" type="button" aria-haspopup="menu" aria-expanded="false">⚙ Running on WASM q8</button>
+          <div id="runtimeMenu" class="runtime-menu hidden" role="menu" aria-label="Runtime options"></div>
+        </div>
+        <p class="runtime-help">Auto-detected, click to change.</p>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <div class="column">
+        <section class="panel drop-panel">
+          <div class="panel-inner">
+            <input id="fileInput" type="file" accept=".csv,.apkg,.zip" hidden />
+            <button id="dropzone" class="dropzone" type="button">
+              <div class="dropzone-icon">+</div>
+              <div>
+                <h2>Drop a deck or CSV</h2>
+                <p>Click to browse, or drag a file here. APKG media is preserved automatically.</p>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel control-panel">
+          <div class="panel-inner">
+            <div class="panel-head">
+              <div>
+                <div class="eyebrow">Configuration</div>
+                <h2>Defaults to run on all cards without audio</h2>
+              </div>
+            </div>
+
+            <div class="control-grid">
+              <label class="field">
+                <span>Search</span>
+                <input id="searchBox" type="search" placeholder="Filter card text" />
+              </label>
+
+              <label class="field">
+                <span>Search in</span>
+                <select id="searchIn">
+                  <option value="both">Both sides</option>
+                  <option value="question">Question only</option>
+                  <option value="answer">Answer only</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Tag filter</span>
+                <select id="tagFilter">
+                  <option value="All">All tags</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Voice</span>
+                <select id="voiceSelect">
+                  <option value="af_heart" selected>Heart (af_heart)</option>
+                  <option value="af_bella">Bella (af_bella)</option>
+                  <option value="af_nicole">Nicole (af_nicole)</option>
+                  <option value="am_michael">Michael (am_michael)</option>
+                  <option value="am_puck">Puck (am_puck)</option>
+                  <option value="bf_emma">Emma (bf_emma)</option>
+                  <option value="bm_daniel">Daniel (bm_daniel)</option>
+                  <option value="bm_lewis">Lewis (bm_lewis)</option>
+                  <option value="bm_fable">Fable (bm_fable)</option>
+                </select>
+              </label>
+            </div>
+
+            <fieldset class="mode-group">
+              <legend>Generation mode</legend>
+              <div class="mode-options">
+                <label>
+                  <input type="radio" name="mode" value="smart" checked />
+                  <span>Smart fill<br />Preserve existing audio</span>
+                </label>
+                <label>
+                  <input type="radio" name="mode" value="overwrite" />
+                  <span>Overwrite all<br />Rebuild every clip</span>
+                </label>
+                <label>
+                  <input type="radio" name="mode" value="missing" />
+                  <span>Missing only<br />Keep cards that already have audio</span>
+                </label>
+              </div>
+            </fieldset>
+          </div>
+        </section>
+
+        <section class="panel generation-panel">
+          <div class="panel-inner">
+            <div class="panel-head">
+              <div>
+                <div class="eyebrow">Export</div>
+                <h2>Generate the deck</h2>
+              </div>
+            </div>
+
+            <div class="actions-row">
+              <button id="generateBtn" class="primary-btn" type="button">Generate audio</button>
+              <a id="downloadBtn" class="secondary-btn hidden" href="#">Download APKG</a>
+            </div>
+
+            <p id="etaText" class="eta-line"></p>
+            <p id="statusMsg" class="status-line" aria-live="polite">Ready to import a deck.</p>
+
+            <div id="loadWrap" class="load-box hidden">
+              <div class="mini-head">
+                <span>Model loading</span>
+                <span id="loadText">Loading model...</span>
+              </div>
+              <div class="track"><div id="loadBar" class="bar"></div></div>
+            </div>
+
+            <div id="progressWrap" class="progress-box hidden">
+              <div class="track"><div id="progressBar" class="bar"></div></div>
+              <p id="progressText">0 / 0 cards - 0s remaining</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel preview-panel">
+        <div class="panel-inner">
+          <div class="panel-head">
+            <div>
+              <div class="eyebrow">Preview</div>
+              <h2>Card sample</h2>
+            </div>
+            <div id="previewCount" class="count-pill">0 cards</div>
+          </div>
+
+          <div class="table-shell">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-num">#</th>
+                  <th>Question</th>
+                  <th>Answer</th>
+                  <th class="col-tags">Tags</th>
+                </tr>
+              </thead>
+              <tbody id="previewBody">
+                <tr>
+                  <td colspan="4" class="empty-row">Upload a file to see a preview.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
